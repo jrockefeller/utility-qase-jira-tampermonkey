@@ -7,9 +7,20 @@ const AviatorShared = {
     createdRun: false,
     _inFlight: {},
     changelog: {
-        sharedVersion: '2.0.1',
+        sharedVersion: '2.0.2',
         sharedVersionKey: 'qasiatorToolsLastFeaturePopup',
         combinedEntriesHtml: `
+                <div class="changelog-entry">
+                    <div class="changelog-version">Qasiator Tools v2.0.1</div>
+                    <div class="changelog-description">Security &amp; reliability hardening across the toolset.</div>
+                    <ul class="changelog-feature-list">
+                        <li><span class="changelog-tool-tag is-global">global</span> Qase/TeamCity API failures are now detected properly, so Jira association and run-creation status reflect what actually happened instead of silently reporting success.</li>
+                        <li><span class="changelog-tool-tag is-global">global</span> Test case, plan, run, and Jira names are now escaped everywhere they render, hardening the popups against malformed or malicious titles.</li>
+                        <li><span class="changelog-tool-tag is-traciator">traciator</span> CSV export is now protected against spreadsheet formula injection.</li>
+                        <li><span class="changelog-tool-tag is-global">global</span> The auto-updater validates the downloaded core (with an optional integrity pin) before running it, and button placement no longer leaves stray timers running as you navigate Jira.</li>
+                        <li><span class="changelog-tool-tag is-global">global</span> Click the version number next to any tool's title to reopen this changelog on demand.</li>
+                    </ul>
+                </div>
                 <div class="changelog-entry">
                     <div class="changelog-version">Qasiator Tools v2.0.0</div>
                     <div class="changelog-description">Unified versioning and a single combined changelog for the full toolset.</div>
@@ -39,12 +50,11 @@ const AviatorShared = {
             return `
                 <div class="changelog-entry featured">
                     <div class="changelog-version">Qasiator Tools Changelog v${AviatorShared.changelog.sharedVersion}</div>
-                    <div class="changelog-description">Security &amp; reliability hardening across the toolset.</div>
+                    <div class="changelog-description">Boardiator fixes for team-managed Jira boards.</div>
                     <ul class="changelog-feature-list">
-                        <li><span class="changelog-tool-tag is-global">global</span> Qase/TeamCity API failures are now detected properly, so Jira association and run-creation status reflect what actually happened instead of silently reporting success.</li>
-                        <li><span class="changelog-tool-tag is-global">global</span> Test case, plan, run, and Jira names are now escaped everywhere they render, hardening the popups against malformed or malicious titles.</li>
-                        <li><span class="changelog-tool-tag is-traciator">traciator</span> CSV export is now protected against spreadsheet formula injection.</li>
-                        <li><span class="changelog-tool-tag is-global">global</span> The auto-updater validates the downloaded core (with an optional integrity pin) before running it, and button placement no longer leaves stray timers running as you navigate Jira.</li>
+                        <li><span class="changelog-tool-tag is-boardiator">boardiator</span> The Boardiator button now appears on team-managed board URLs (<code class="changelog-inline-code">/jira/software/projects/KEY/boards/ID</code>), not only company-managed ones (<code class="changelog-inline-code">/jira/software/c/projects/...</code>).</li>
+                        <li><span class="changelog-tool-tag is-boardiator">boardiator</span> Board detection and board metadata lookup were updated to match both URL forms, so running Boardiator works on those boards too.</li>
+                        <li><span class="changelog-tool-tag is-boardiator">boardiator</span> Board scraping now recognizes the newer Jira card markup (issue key, title, and scrolling), so issues are found on boards where none were detected before.</li>
                         <li><span class="changelog-tool-tag is-global">global</span> Click the version number (e.g. <code class="changelog-inline-code">v${AviatorShared.changelog.sharedVersion}</code>) next to any tool's title to reopen this changelog on demand.</li>
                     </ul>
                 </div>
@@ -1277,9 +1287,9 @@ const AviatorShared = {
         const isActiveBoardContext = (url = window.location.href) => {
             try {
                 const parsedUrl = new URL(url, window.location.origin);
-                return /\/jira\/software\/c\/projects\/[^\/]+\/boards\/\d+$/i.test(parsedUrl.pathname);
+                return /\/jira\/software\/(?:c\/)?projects\/[^\/]+\/boards\/\d+\/?$/i.test(parsedUrl.pathname);
             } catch {
-                return /\/jira\/software\/c\/projects\/[^\/]+\/boards\/\d+(?:\?.*)?$/i.test(url);
+                return /\/jira\/software\/(?:c\/)?projects\/[^\/]+\/boards\/\d+\/?(?:\?.*)?$/i.test(url);
             }
         };
 

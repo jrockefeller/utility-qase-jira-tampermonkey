@@ -1,6 +1,6 @@
 ﻿// ==================================================
 // Aviator - Combined Build
-// Generated on 2026-06-30 15:15:24
+// Generated on 2026-12-03 10:46:52
 // This file replaces the module loader with combined code
 // ==================================================
 
@@ -19,9 +19,20 @@ const AviatorShared = {
     createdRun: false,
     _inFlight: {},
     changelog: {
-        sharedVersion: '2.0.1',
+        sharedVersion: '2.0.2',
         sharedVersionKey: 'qasiatorToolsLastFeaturePopup',
         combinedEntriesHtml: `
+                <div class="changelog-entry">
+                    <div class="changelog-version">Qasiator Tools v2.0.1</div>
+                    <div class="changelog-description">Security &amp; reliability hardening across the toolset.</div>
+                    <ul class="changelog-feature-list">
+                        <li><span class="changelog-tool-tag is-global">global</span> Qase/TeamCity API failures are now detected properly, so Jira association and run-creation status reflect what actually happened instead of silently reporting success.</li>
+                        <li><span class="changelog-tool-tag is-global">global</span> Test case, plan, run, and Jira names are now escaped everywhere they render, hardening the popups against malformed or malicious titles.</li>
+                        <li><span class="changelog-tool-tag is-traciator">traciator</span> CSV export is now protected against spreadsheet formula injection.</li>
+                        <li><span class="changelog-tool-tag is-global">global</span> The auto-updater validates the downloaded core (with an optional integrity pin) before running it, and button placement no longer leaves stray timers running as you navigate Jira.</li>
+                        <li><span class="changelog-tool-tag is-global">global</span> Click the version number next to any tool's title to reopen this changelog on demand.</li>
+                    </ul>
+                </div>
                 <div class="changelog-entry">
                     <div class="changelog-version">Qasiator Tools v2.0.0</div>
                     <div class="changelog-description">Unified versioning and a single combined changelog for the full toolset.</div>
@@ -51,12 +62,11 @@ const AviatorShared = {
             return `
                 <div class="changelog-entry featured">
                     <div class="changelog-version">Qasiator Tools Changelog v${AviatorShared.changelog.sharedVersion}</div>
-                    <div class="changelog-description">Security &amp; reliability hardening across the toolset.</div>
+                    <div class="changelog-description">Boardiator fixes for team-managed Jira boards.</div>
                     <ul class="changelog-feature-list">
-                        <li><span class="changelog-tool-tag is-global">global</span> Qase/TeamCity API failures are now detected properly, so Jira association and run-creation status reflect what actually happened instead of silently reporting success.</li>
-                        <li><span class="changelog-tool-tag is-global">global</span> Test case, plan, run, and Jira names are now escaped everywhere they render, hardening the popups against malformed or malicious titles.</li>
-                        <li><span class="changelog-tool-tag is-traciator">traciator</span> CSV export is now protected against spreadsheet formula injection.</li>
-                        <li><span class="changelog-tool-tag is-global">global</span> The auto-updater validates the downloaded core (with an optional integrity pin) before running it, and button placement no longer leaves stray timers running as you navigate Jira.</li>
+                        <li><span class="changelog-tool-tag is-boardiator">boardiator</span> The Boardiator button now appears on team-managed board URLs (<code class="changelog-inline-code">/jira/software/projects/KEY/boards/ID</code>), not only company-managed ones (<code class="changelog-inline-code">/jira/software/c/projects/...</code>).</li>
+                        <li><span class="changelog-tool-tag is-boardiator">boardiator</span> Board detection and board metadata lookup were updated to match both URL forms, so running Boardiator works on those boards too.</li>
+                        <li><span class="changelog-tool-tag is-boardiator">boardiator</span> Board scraping now recognizes the newer Jira card markup (issue key, title, and scrolling), so issues are found on boards where none were detected before.</li>
                         <li><span class="changelog-tool-tag is-global">global</span> Click the version number (e.g. <code class="changelog-inline-code">v${AviatorShared.changelog.sharedVersion}</code>) next to any tool's title to reopen this changelog on demand.</li>
                     </ul>
                 </div>
@@ -1289,9 +1299,9 @@ const AviatorShared = {
         const isActiveBoardContext = (url = window.location.href) => {
             try {
                 const parsedUrl = new URL(url, window.location.origin);
-                return /\/jira\/software\/c\/projects\/[^\/]+\/boards\/\d+$/i.test(parsedUrl.pathname);
+                return /\/jira\/software\/(?:c\/)?projects\/[^\/]+\/boards\/\d+\/?$/i.test(parsedUrl.pathname);
             } catch {
-                return /\/jira\/software\/c\/projects\/[^\/]+\/boards\/\d+(?:\?.*)?$/i.test(url);
+                return /\/jira\/software\/(?:c\/)?projects\/[^\/]+\/boards\/\d+\/?(?:\?.*)?$/i.test(url);
             }
         };
 
@@ -5995,11 +6005,11 @@ const Boardiator = {
     },
 
     isBoardContext: function () {
-        return /\/jira\/software\/c\/projects\/[^\/]+\/boards\/\d+/i.test(window.location.pathname);
+        return /\/jira\/software\/(?:c\/)?projects\/[^\/]+\/boards\/\d+/i.test(window.location.pathname);
     },
 
     getBoardMetadata: function () {
-        const match = window.location.pathname.match(/\/jira\/software\/c\/projects\/([^\/]+)\/boards\/(\d+)/i);
+        const match = window.location.pathname.match(/\/jira\/software\/(?:c\/)?projects\/([^\/]+)\/boards\/(\d+)/i);
         const projectKey = match?.[1] || null;
         const boardId = match?.[2] || null;
         const rawTitle = (document.title || '').replace(/\s*-\s*Jira\s*$/i, '').trim();
@@ -6018,12 +6028,22 @@ const Boardiator = {
             ? card.id.replace(/^card-/, '').toUpperCase()
             : null;
 
-        const keyAnchor = card.querySelector('a[href*="/browse/"]');
-        const keyFromAnchor = keyAnchor
-            ? ((keyAnchor.textContent || '').trim().match(/^[A-Z][A-Z0-9]+-\d+$/i) ? (keyAnchor.textContent || '').trim().toUpperCase() : null)
-            : null;
+        // Any link to the issue works; newer boards render an empty overlay anchor first,
+        // so check every /browse/ anchor (href, then visible text) rather than just the first.
+        const keyPattern = /^[A-Z][A-Z0-9]+-\d+$/i;
+        let keyFromAnchor = null;
+        for (const anchor of card.querySelectorAll('a[href*="/browse/"]')) {
+            const fromHref = anchor.getAttribute('href')?.match(/\/browse\/([A-Z][A-Z0-9]+-\d+)/i)?.[1];
+            const fromText = (anchor.textContent || '').trim();
+            if (fromHref) { keyFromAnchor = fromHref.toUpperCase(); break; }
+            if (keyPattern.test(fromText)) { keyFromAnchor = fromText.toUpperCase(); break; }
+        }
 
-        const ariaButton = card.querySelector('[data-testid="platform-card.ui.card.focus-container"]');
+        // Old boards: focus-container button. New boards: overlay anchor. Both carry
+        // an aria-label of "KEY Title. Use the enter key to load the work item."
+        const ariaButton = card.querySelector('[data-testid="platform-card.ui.card.focus-container"]')
+            || card.querySelector('a[aria-label*="Use the enter key"]')
+            || card.querySelector('a[aria-label][href*="/browse/"]');
         const keyFromAria = ariaButton?.getAttribute('aria-label')?.match(/\b([A-Z][A-Z0-9]+-\d+)\b/i)?.[1]?.toUpperCase() || null;
 
         const key = keyFromId || keyFromAnchor || keyFromAria;
@@ -6031,9 +6051,9 @@ const Boardiator = {
 
         const titleNode = card.querySelector(
             '[data-testid="issue-field-single-line-text-readview-card.ui.single-line-text.container.box"]'
-        );
+        ) || card.querySelector('div[draggable="true"]');
 
-        const rawTitle = (titleNode?.textContent || '').trim();
+        const rawTitle = (titleNode?.textContent || '').replace(/\s+/g, ' ').trim();
         const ariaLabel = (ariaButton?.getAttribute('aria-label') || '').trim();
         const fallbackTitle = ariaLabel
             .replace(new RegExp(`^${key}\\s+`, 'i'), '')
@@ -6051,6 +6071,7 @@ const Boardiator = {
     scrollBoardContainers: function () {
         const selectors = [
             '[data-testid="software-board.board-container.board.virtual-board.fast-virtual-list.fast-virtual-list-wrapper"]',
+            '[data-testid="board.content.cell.scroll-container"]',
             '[data-testid*="software-board.board-container"]',
             '[data-testid*="platform-board-kit"]'
         ];
@@ -6089,7 +6110,9 @@ const Boardiator = {
         let lastSize = 0;
 
         const collect = () => {
-            const cards = document.querySelectorAll('[data-testid="platform-board-kit.ui.card.card"]');
+            const cards = document.querySelectorAll(
+                '[data-testid="platform-board-kit.ui.card.card"], [data-testid="board.content.cell.card"]'
+            );
             cards.forEach((card) => {
                 const issue = Boardiator.extractIssueFromCard(card);
                 if (!issue) return;
